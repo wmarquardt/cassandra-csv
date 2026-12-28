@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  check:
+  lint:
     name: ruff format/check
     runs-on: ubuntu-latest
     steps:
@@ -20,6 +20,21 @@ jobs:
         run: uv run ruff format --check
       - name: Lint
         run: uv run ruff check
-      # Uncomment when the test suite lands (#13)
-      # - name: Test
-      #   run: uv run pytest
+
+  test:
+    name: pytest (unit + integration)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Start Cassandra
+        run: docker compose up -d --wait
+      - name: Test
+        run: uv run pytest
+      - name: Stop Cassandra
+        if: always()
+        run: docker compose down
