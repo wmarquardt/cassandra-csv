@@ -1,5 +1,3 @@
-[![code-style](https://img.shields.io/badge/codestyle-black-black)](https://github.com/psf/black)
-
 # Cassandra CSV
 Python package to export cassandra query result to CSV format.
 Cassandra `COPY` function does not export data with **WHERE** clause. If you need to export cassandra query result to CSV format, just read the documentation below.
@@ -15,15 +13,12 @@ from cassandra.cluster import Cluster
 from cassandracsv import CassandraCsv
 
 cluster = Cluster()
-cassandra_cluster = cluster.connect('database')
+cassandra_cluster = cluster.connect("database")
 
 result = cassandra_cluster.execute("""SELECT foo FROM bar WHERE foobar=2""")
 
 
-CassandraCsv.export(
-    result,
-    [options]
-)
+CassandraCsv.export(result, [options])
 ```
 
 ## Options

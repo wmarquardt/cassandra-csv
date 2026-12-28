@@ -1,12 +1,9 @@
-#!/usr/bin/env python
-# coding: UTF-8
-
+import csv
 import os
 import re
-import csv
 
 
-class CassandraCsv(object):
+class CassandraCsv:
     filename = ""
     clean_filename = ""
     output_dir = ""
@@ -32,7 +29,7 @@ class CassandraCsv(object):
         validate, reason = me.__validate(locals())
 
         if not validate:
-            raise Exception(reason)
+            raise ValueError(reason)
 
         # prepare filename.
         filename = re.sub(r"\.csv$", "", filename)
@@ -63,17 +60,14 @@ class CassandraCsv(object):
         _path = self.output_dir
         if self.create_subfolder:
             _path = os.path.join(_path, self.clean_filename)
-            try:
-                os.mkdir(_path)
-            except:
-                pass
+            os.makedirs(_path, exist_ok=True)
 
         if self.max_file_size:
             _file = os.path.join(
-                _path, "%s.csv" % (self.filename % {"partition": self.file_pool})
+                _path, f"{self.filename % {'partition': self.file_pool}}.csv"
             )
         else:
-            _file = os.path.join(_path, "%s.csv" % self.filename)
+            _file = os.path.join(_path, f"{self.filename}.csv")
 
         with open(_file, "w", newline="", encoding="utf-8") as csvFile:
             writer = csv.writer(csvFile)
