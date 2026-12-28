@@ -1,32 +1,59 @@
 # Cassandra CSV
-Python package to export cassandra query result to CSV format.
-Cassandra `COPY` function does not export data with **WHERE** clause. If you need to export cassandra query result to CSV format, just read the documentation below.
+
+[![CI](https://github.com/wmarquardt/cassandra-csv/actions/workflows/ci.yaml/badge.svg)](https://github.com/wmarquardt/cassandra-csv/actions/workflows/ci.yaml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+Python package to export Cassandra query results to CSV format.
+
+Cassandra's `COPY` function does not export data with a **WHERE** clause. If you
+need to export the result of an arbitrary query to CSV, run the query with the
+DataStax Python driver and pass the result set to `CassandraCsv.export()`.
 
 ## Install
+
 ```shell
-$ pip install cassandra-csv
+pip install cassandra-csv
 ```
 
 ## Usage
+
 ```python
 from cassandra.cluster import Cluster
 from cassandracsv import CassandraCsv
 
 cluster = Cluster()
-cassandra_cluster = cluster.connect("database")
+session = cluster.connect("database")
 
-result = cassandra_cluster.execute("""SELECT foo FROM bar WHERE foobar=2""")
+result = session.execute("SELECT foo FROM bar WHERE foobar = 2")
 
-
-CassandraCsv.export(result, [options])
+CassandraCsv.export(
+    result,
+    output_dir="/tmp",
+    filename="export_file",
+)
 ```
 
 ## Options
-|Name| Type | Default |  Description |
-|--|--|--|--|
-| **max_file_size** | int | 0 | max CSV file size (lines) the file will be splitted until complete entire resultset. Use 0 to export all result to just one file |
-| **output_dir** | string | /tmp | full output path
-| **filename** | string | export_file | file name (without extension)
-| **separator** | string | , | string separator
-| **with_header** | boolean | True | show file header (field name or alias, added direct on select using `as`)
-| **create_subfolder** | boolean | False | create sulfolder to store files.
+
+| Name | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `max_file_size` | int | 0 | Max number of lines per CSV file. The output is split into multiple files until the whole result set is exported. Use 0 to export everything to a single file. |
+| `output_dir` | string | — | Output directory. Required. |
+| `filename` | string | `output` | File name (without extension). |
+| `separator` | string | `,` | Field separator. |
+| `with_header` | boolean | `True` | Write a header row with the column names (or aliases) of the query. |
+| `create_subfolder` | boolean | `False` | Create a subfolder named after `filename` to store the output files. |
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```shell
+uv sync          # create the environment and install dev dependencies
+uv run ruff format   # format the code
+uv run ruff check    # lint
+```
+
+## License
+
+[MIT](LICENSE)
