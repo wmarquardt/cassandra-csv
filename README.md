@@ -11,6 +11,8 @@ DataStax Python driver and pass the result set to `CassandraCsv.export()`.
 
 ## Install
 
+Requires Python 3.8 or newer.
+
 ```shell
 pip install cassandra-csv
 ```
