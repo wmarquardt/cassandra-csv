@@ -40,19 +40,19 @@ class CassandraCsv:
         me.max_file_size = max_file_size
         me.output_dir = output_dir
         me.filename = filename
+        me.separator = separator
         me.create_subfolder = create_subfolder
         colnames = result.column_names
-        header = [x.title() for x in colnames]
-        write_list = []
+        header = list(colnames) if with_header else None
+        write_list = [header] if header else []
 
-        write_list.append(header)
         for row in result:
             write_list.append(list(row))
             if max_file_size and len(write_list) >= max_file_size:
                 me.__write(write_list)
-                write_list = [header]
+                write_list = [header] if header else []
 
-        if len(write_list) > 1:
+        if write_list and write_list != [header]:
             me.__write(write_list)
 
     def __write(self, to_file):
@@ -70,7 +70,7 @@ class CassandraCsv:
             _file = os.path.join(_path, f"{self.filename}.csv")
 
         with open(_file, "w", newline="", encoding="utf-8") as csvFile:
-            writer = csv.writer(csvFile)
+            writer = csv.writer(csvFile, delimiter=self.separator)
             writer.writerows(to_file)
 
         csvFile.close()
