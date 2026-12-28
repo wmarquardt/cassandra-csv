@@ -46,20 +46,23 @@ CassandraCsv.export(
 
 ## Development
 
-Requires [uv](https://docs.astral.sh/uv/).
+Requires [uv](https://docs.astral.sh/uv/). A [Makefile](Makefile) wraps the
+common tasks (`make help` lists them all):
 
 ```shell
-uv sync              # create the environment and install dev dependencies
-uv run ruff format   # format the code
-uv run ruff check    # lint
-uv run pytest        # unit tests (integration tests skip if no Cassandra is running)
+make setup    # create the environment and install dev dependencies
+make format   # format the code
+make lint     # lint
+make test     # unit tests (integration tests skip if no Cassandra is running)
+make check    # everything CI runs: format check + lint + full test suite
 ```
 
-The integration tests run against a real Cassandra. Start one with Docker:
+The integration tests run against a real Cassandra in Docker. To run them on
+demand without `make check`:
 
 ```shell
 docker compose up -d --wait
-uv run pytest        # unit + integration
+uv run pytest
 docker compose down
 ```
 
