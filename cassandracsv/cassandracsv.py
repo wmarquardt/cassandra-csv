@@ -1,81 +1,127 @@
+from __future__ import annotations
+
 import csv
 import os
 import re
+from collections.abc import Iterator, Sequence
+from typing import Any, Protocol
+
+
+class ResultSet(Protocol):
+    """The slice of a driver's ResultSet that export() relies on."""
+
+    column_names: Sequence[str]
+
+    def __iter__(self) -> Iterator[Sequence[Any]]: ...
 
 
 class CassandraCsv:
-    filename = ""
-    clean_filename = ""
-    output_dir = ""
-    create_subfolder = False
+    """Streams a Cassandra query result to CSV file(s).
 
-    def __validate(self, vls):
-        if not os.path.isdir(vls["output_dir"]):
-            return (False, "You must set an output directory")
+    Each export uses a fresh instance, so concurrent exports never share
+    state. Rows are written as they are consumed from the result set,
+    keeping memory usage constant regardless of result size.
+    """
 
-        return (True, "ok")
+    def __init__(
+        self,
+        output_dir: str | None = None,
+        filename: str = "output",
+        separator: str = ",",
+        with_header: bool = True,
+        create_subfolder: bool = False,
+        max_file_size: int = 0,
+    ):
+        if not output_dir or not os.path.isdir(output_dir):
+            raise ValueError("You must set an output directory")
+
+        self.output_dir = output_dir
+        self.separator = separator
+        self.with_header = with_header
+        self.create_subfolder = create_subfolder
+        self.max_file_size = max_file_size
+
+        # prepare filename.
+        filename = re.sub(r"\.csv$", "", filename)
+        self.clean_filename = filename
+        self.filename = f"{filename}_%(partition)s" if max_file_size else filename
+
+        self._file_pool = 0
+        self._current_file = None
+        self._writer = None
+        self._lines_in_file = 0
 
     @classmethod
     def export(
         cls,
-        result,
-        max_file_size=0,
-        output_dir=None,
-        filename="output",
-        separator=",",
-        with_header=True,
-        create_subfolder=False,
-    ):
-        validate, reason = me.__validate(locals())
+        result: ResultSet,
+        max_file_size: int = 0,
+        output_dir: str | None = None,
+        filename: str = "output",
+        separator: str = ",",
+        with_header: bool = True,
+        create_subfolder: bool = False,
+    ) -> None:
+        """Export a query result to CSV.
 
-        if not validate:
-            raise ValueError(reason)
+        Options match the README: ``max_file_size`` splits the output into
+        files of at most that many lines (the header counts toward the
+        limit and is repeated per file); use 0 for a single file.
+        """
+        exporter = cls(
+            output_dir=output_dir,
+            filename=filename,
+            separator=separator,
+            with_header=with_header,
+            create_subfolder=create_subfolder,
+            max_file_size=max_file_size,
+        )
+        exporter._export(result)
 
-        # prepare filename.
-        filename = re.sub(r"\.csv$", "", filename)
-        me.clean_filename = filename
-        if max_file_size:
-            filename += """_%(partition)s"""
-        me.file_pool = 0  # set counter to 0 when call export
-        me.max_file_size = max_file_size
-        me.output_dir = output_dir
-        me.filename = filename
-        me.separator = separator
-        me.create_subfolder = create_subfolder
-        colnames = result.column_names
-        header = list(colnames) if with_header else None
-        write_list = [header] if header else []
+    def _export(self, result: ResultSet) -> None:
+        header: list[str] | None = (
+            list(result.column_names) if self.with_header else None
+        )
+        try:
+            for row in result:
+                self._write_row(list(row), header)
+        finally:
+            self._close_file()
 
-        for row in result:
-            write_list.append(list(row))
-            if max_file_size and len(write_list) >= max_file_size:
-                me.__write(write_list)
-                write_list = [header] if header else []
+    def _write_row(self, row: list[Any], header: list[str] | None) -> None:
+        if self._writer is None:
+            self._open_file(header)
+        self._writer.writerow(row)
+        self._lines_in_file += 1
+        if self.max_file_size and self._lines_in_file >= self.max_file_size:
+            self._close_file()  # rotate on the next row
 
-        if write_list and write_list != [header]:
-            me.__write(write_list)
-
-    def __write(self, to_file):
-        self.file_pool += 1
-        _path = self.output_dir
+    def _open_file(self, header: list[str] | None) -> None:
+        self._file_pool += 1
+        path = self.output_dir
         if self.create_subfolder:
-            _path = os.path.join(_path, self.clean_filename)
-            os.makedirs(_path, exist_ok=True)
+            path = os.path.join(path, self.clean_filename)
+            os.makedirs(path, exist_ok=True)
 
         if self.max_file_size:
-            _file = os.path.join(
-                _path, f"{self.filename % {'partition': self.file_pool}}.csv"
-            )
+            name = f"{self.filename % {'partition': self._file_pool}}.csv"
         else:
-            _file = os.path.join(_path, f"{self.filename}.csv")
+            name = f"{self.filename}.csv"
 
-        with open(_file, "w", newline="", encoding="utf-8") as csvFile:
-            writer = csv.writer(csvFile, delimiter=self.separator)
-            writer.writerows(to_file)
+        # the file stays open while rows stream in; _close_file() rotates
+        # or finalizes it
+        self._current_file = open(  # noqa: SIM115
+            os.path.join(path, name), "w", newline="", encoding="utf-8"
+        )
+        self._writer = csv.writer(self._current_file, delimiter=self.separator)
+        self._lines_in_file = 0
+        if header is not None:
+            self._writer.writerow(header)
+            self._lines_in_file = 1
 
-        csvFile.close()
-        return _file
-
-
-# create a class instance
-me = CassandraCsv()
+    def _close_file(self) -> None:
+        if self._current_file is not None:
+            self._current_file.close()
+            self._current_file = None
+            self._writer = None
+            self._lines_in_file = 0
