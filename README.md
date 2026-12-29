@@ -39,7 +39,7 @@ CassandraCsv.export(
 
 | Name | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
-| `max_file_size` | int | 0 | Max number of lines per CSV file. The output is split into multiple files until the whole result set is exported. Use 0 to export everything to a single file. |
+| `max_rows_per_file` | int | 0 | Max number of rows per CSV file. The output is split into multiple files until the whole result set is exported. Use 0 to export everything to a single file. |
 | `output_dir` | string | — | Output directory. Required. |
 | `filename` | string | `output` | File name (without extension). |
 | `separator` | string | `,` | Field separator. |

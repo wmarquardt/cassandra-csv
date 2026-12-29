@@ -75,7 +75,7 @@ def test_export_split_against_real_resultset(session, tmp_path):
         result,
         output_dir=str(tmp_path),
         filename="part",
-        max_file_size=3,
+        max_rows_per_file=3,
     )
 
     files = sorted(tmp_path.glob("part_*.csv"))

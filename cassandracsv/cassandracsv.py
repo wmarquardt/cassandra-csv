@@ -30,7 +30,7 @@ class CassandraCsv:
         separator: str = ",",
         with_header: bool = True,
         create_subfolder: bool = False,
-        max_file_size: int = 0,
+        max_rows_per_file: int = 0,
     ):
         if not output_dir or not os.path.isdir(output_dir):
             raise ValueError("You must set an output directory")
@@ -39,23 +39,23 @@ class CassandraCsv:
         self.separator = separator
         self.with_header = with_header
         self.create_subfolder = create_subfolder
-        self.max_file_size = max_file_size
+        self.max_rows_per_file = max_rows_per_file
 
         # prepare filename.
         filename = re.sub(r"\.csv$", "", filename)
         self.clean_filename = filename
-        self.filename = f"{filename}_%(partition)s" if max_file_size else filename
+        self.filename = f"{filename}_%(partition)s" if max_rows_per_file else filename
 
         self._file_pool = 0
         self._current_file = None
         self._writer = None
-        self._lines_in_file = 0
+        self._rows_in_file = 0
 
     @classmethod
     def export(
         cls,
         result: ResultSet,
-        max_file_size: int = 0,
+        max_rows_per_file: int = 0,
         output_dir: str | None = None,
         filename: str = "output",
         separator: str = ",",
@@ -64,7 +64,7 @@ class CassandraCsv:
     ) -> None:
         """Export a query result to CSV.
 
-        Options match the README: ``max_file_size`` splits the output into
+        Options match the README: ``max_rows_per_file`` splits the output into
         files of at most that many lines (the header counts toward the
         limit and is repeated per file); use 0 for a single file.
         """
@@ -74,7 +74,7 @@ class CassandraCsv:
             separator=separator,
             with_header=with_header,
             create_subfolder=create_subfolder,
-            max_file_size=max_file_size,
+            max_rows_per_file=max_rows_per_file,
         )
         exporter._export(result)
 
@@ -92,8 +92,8 @@ class CassandraCsv:
         if self._writer is None:
             self._open_file(header)
         self._writer.writerow(row)
-        self._lines_in_file += 1
-        if self.max_file_size and self._lines_in_file >= self.max_file_size:
+        self._rows_in_file += 1
+        if self.max_rows_per_file and self._rows_in_file >= self.max_rows_per_file:
             self._close_file()  # rotate on the next row
 
     def _open_file(self, header: list[str] | None) -> None:
@@ -103,7 +103,7 @@ class CassandraCsv:
             path = os.path.join(path, self.clean_filename)
             os.makedirs(path, exist_ok=True)
 
-        if self.max_file_size:
+        if self.max_rows_per_file:
             name = f"{self.filename % {'partition': self._file_pool}}.csv"
         else:
             name = f"{self.filename}.csv"
@@ -114,14 +114,14 @@ class CassandraCsv:
             os.path.join(path, name), "w", newline="", encoding="utf-8"
         )
         self._writer = csv.writer(self._current_file, delimiter=self.separator)
-        self._lines_in_file = 0
+        self._rows_in_file = 0
         if header is not None:
             self._writer.writerow(header)
-            self._lines_in_file = 1
+            self._rows_in_file = 1
 
     def _close_file(self) -> None:
         if self._current_file is not None:
             self._current_file.close()
             self._current_file = None
             self._writer = None
-            self._lines_in_file = 0
+            self._rows_in_file = 0

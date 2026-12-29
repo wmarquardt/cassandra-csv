@@ -49,7 +49,7 @@ def test_custom_separator(tmp_path):
     assert (tmp_path / "out.csv").read_text().splitlines()[0] == "a;b"
 
 
-def test_split_by_max_file_size(tmp_path):
+def test_split_by_max_rows_per_file(tmp_path):
     rows = [(i, f"name{i}") for i in range(5)]
     result = FakeResultSet(["id", "name"], rows)
 
@@ -57,7 +57,7 @@ def test_split_by_max_file_size(tmp_path):
         result,
         output_dir=str(tmp_path),
         filename="part",
-        max_file_size=2,
+        max_rows_per_file=2,
     )
 
     # header counts toward the line limit and is repeated per file:
@@ -77,7 +77,7 @@ def test_split_without_header(tmp_path):
         result,
         output_dir=str(tmp_path),
         filename="part",
-        max_file_size=2,
+        max_rows_per_file=2,
         with_header=False,
     )
 
