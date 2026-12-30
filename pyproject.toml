@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cassandra-csv"
-version = "0.4.0"
+version = "1.0.0"
 description = "Export cassandra query result to CSV"
 readme = "README.md"
 license = "MIT"
